@@ -1,0 +1,139 @@
+<script>
+    views.dashboard = async () => {
+        const [status, stats, allTasks, allReminders, projects] = await Promise.all([
+            fetchData('/crm/api/attendance/status/'),
+            fetchData('/crm/api/timeline/'),
+            fetchData('/crm/api/tasks/'),
+            fetchData('/crm/api/reminders/'),
+            fetchData('/crm/api/projects/')
+        ]);
+        allProjects = projects;
+
+        const prioOrder = { High: 1, Medium: 2, Low: 3 };
+        const pendingTasks = allTasks.filter(t => t.status === 'Pending')
+            .sort((a, b) => (prioOrder[a.priority] || 99) - (prioOrder[b.priority] || 99))
+            .slice(0, 5);
+        const upcomingReminders = allReminders.filter(r => !r.is_completed).slice(0, 3);
+
+        isCheckedIn = status.is_checked_in;
+        checkInTime = status.check_in_time;
+        activeTaskId = status.task_id;
+        activeTaskTitle = status.task_title;
+        todayStatsSeconds = stats.today;
+
+        if (isCheckedIn) setTimeout(startTimer, 100);
+        else if (timerInterval) clearInterval(timerInterval);
+
+        if (isCheckedIn && stats.today >= 8 * 3600 && !shownEightHourReminder) {
+            showPopup('goal-notification'); shownEightHourReminder = true;
+        }
+
+        const getPercent = (val, max) => Math.min(100, Math.round((val / 3600 / max) * 100));
+        const getOffset  = (pct) => 226.19 - (226.19 * pct / 100);
+
+        return `
+        <div class="progress-circle-container">
+            ${[
+                { label: "Today's Goal", val: stats.today, max: 8,   stroke: 'var(--primary)' },
+                { label: 'Weekly Goal',  val: stats.week,  max: 48,  stroke: 'var(--success)' },
+                { label: 'Monthly Goal', val: stats.month, max: 192, stroke: 'var(--warning)' }
+            ].map(({ label, val, max, stroke }) => {
+                const pct = getPercent(val, max);
+                const off = getOffset(pct);
+                return `
+                <div class="progress-item">
+                    <div class="progress-ring">
+                        <svg><circle class="bg"></circle>
+                            <circle class="glow" style="stroke:${stroke};stroke-dashoffset:${off}"></circle>
+                            <circle class="bar" style="stroke:${stroke};stroke-dashoffset:${off}"></circle>
+                        </svg>
+                        <div class="progress-text">${pct}%<span>Done</span></div>
+                    </div>
+                    <div class="progress-info">
+                        <h4>${label}</h4>
+                        <h3>${(val/3600).toFixed(1)}<small>/ ${max}h</small></h3>
+                        <div class="progress-target"><i data-lucide="target" style="color:${stroke}"></i>Target: ${max} Hours</div>
+                    </div>
+                </div>`; }).join('')}
+        </div>
+        <div class="action-container">
+            <div class="card">
+                <div class="card-header"><h4>Your Active Tasks</h4><button class="btn btn-outline btn-sm" onclick="switchView('tasks')">View All</button></div>
+                <div class="task-list">
+                    ${pendingTasks.length ? pendingTasks.map(t => `
+                        <div class="task-item" id="task-${t.id}" data-task-title="${(t.title || '').replace(/"/g, '&quot;')}" data-project-id="${t.project_id}">
+                            <div class="task-checkbox-container" onclick="handleTaskToggle(${t.id}, event)">
+                                <i data-lucide="check" style="width:16px;height:16px;"></i>
+                            </div>
+                            <div class="task-body">
+                                <div class="task-title" style="display:flex;align-items:center;gap:0.5rem;">
+                                    ${t.title}
+                                    <span class="priority-badge priority-${t.priority.toLowerCase()}">${t.priority}</span>
+                                </div>
+                                <div style="margin-top:0.25rem"><span class="project-tag">${t.project_name}</span></div>
+                            </div>
+                        </div>`).join('')
+                    : '<p style="text-align:center;padding:2rem;color:var(--secondary)">No pending tasks.</p>'}
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h4>Attendance</h4></div>
+                <div class="attendance-control">
+                    ${isCheckedIn ? `
+                        <div class="timer-display" id="active-timer">00:00:00</div>
+                        <div style="text-align:center;color:var(--secondary);font-size:0.8rem">Working on: <b>${status.project_name || 'General'}</b></div>
+                    ` : `
+                        <div class="project-picker" id="dash-project-picker">
+                            <div class="picker-trigger" onclick="togglePicker('dash-picker-menu')">
+                                <div style="display:flex;align-items:center;gap:0.75rem">
+                                    <i data-lucide="layers" style="width:18px;color:var(--secondary)"></i>
+                                    <span id="selected-project-name">Select Project</span>
+                                </div>
+                                <i data-lucide="chevron-down" style="width:16px;color:var(--secondary)"></i>
+                            </div>
+                            <div class="picker-menu" id="dash-picker-menu" style="min-width:300px;">
+                                <div class="picker-search">
+                                    <input type="text" placeholder="Search projects…" oninput="filterPicker(this.value,'dash-picker-menu')" onclick="event.stopPropagation()">
+                                </div>
+                                <div class="picker-options-list">
+                                    ${allProjects.map(p => `
+                                        <div class="picker-option" data-name="${p.name.toLowerCase()}" onclick="selectProject(${p.id},'${p.name.replace(/'/g,"\\'")}')">
+                                            <div class="proj-icon">${p.name[0]}</div>
+                                            <div style="flex:1">
+                                                <div style="font-weight:600">${p.name}</div>
+                                                <div style="font-size:0.65rem;color:var(--secondary)">${p.start_date || 'No start date'}</div>
+                                            </div>
+                                        </div>`).join('')}
+                                </div>
+                            </div>
+                            <input type="hidden" id="dash-project-select" value="">
+                        </div>
+                    `}
+                    <button class="check-in-btn ${isCheckedIn ? 'active' : ''}" onclick="handleAttendance()">
+                        <i data-lucide="${isCheckedIn ? 'square' : 'play'}"></i>
+                        <span>${isCheckedIn ? 'Clock Out' : 'Clock In'}</span>
+                    </button>
+                    ${activeTaskTitle ? `
+                        <div style="padding:0.75rem;background:rgba(99,102,241,0.05);border-radius:10px;border:1px solid rgba(99,102,241,0.1)">
+                            <div style="font-size:0.65rem;color:var(--secondary);text-transform:uppercase;font-weight:700">Working On</div>
+                            <div style="font-weight:700;color:var(--text-heading);margin-top:2px">${activeTaskTitle}</div>
+                        </div>` : ''}
+                    ${upcomingReminders.length ? `
+                        <div style="padding-top:1.5rem;border-top:1px solid var(--border);">
+                            <h4 style="margin-bottom:1rem;font-size:0.9rem;color:var(--text-heading)">Upcoming Reminders</h4>
+                            ${upcomingReminders.map(r => `
+                                <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0.75rem;margin-bottom:0.75rem;">
+                                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem">
+                                        <h5 style="margin:0;font-size:0.85rem;color:var(--text-heading)">${r.title}</h5>
+                                        <div style="font-size:0.7rem;color:#ffffff;font-weight:600">${new Date(r.datetime).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div>
+                                    </div>
+                                    <span class="project-tag">${r.project_name || 'General'}</span>
+                                    ${r.description ? `<p style="font-size:0.75rem;color:var(--secondary);margin:0.25rem 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.description}</p>` : ''}
+                                </div>`).join('')}
+                            <button class="btn btn-outline btn-sm" style="width:100%;margin-top:0.5rem;" onclick="switchView('reminders')">View All Reminders</button>
+                        </div>` : ''}
+                </div>
+            </div>
+        </div>`;
+    };
+</script>

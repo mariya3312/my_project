@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - Project Details{% endblock %}
+
+{% block page_title %}Project Details{% endblock %}
+{% block page_subtitle %}View project information{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/project_details.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        window.currentProjectId = {{ project_id }};
+        switchView('projectDetails', {{ project_id }});
+    });
+</script>
+{% endblock %}

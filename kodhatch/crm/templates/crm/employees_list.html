@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - Employees{% endblock %}
+
+{% block page_title %}Employee Directory{% endblock %}
+{% block page_subtitle %}All team members{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/employee_list.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('employee-list');
+    });
+</script>
+{% endblock %}

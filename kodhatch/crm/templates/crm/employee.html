@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - My Profile{% endblock %}
+
+{% block page_title %}My Profile{% endblock %}
+{% block page_subtitle %}Manage your profile{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/employee.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('employee');
+    });
+</script>
+{% endblock %}

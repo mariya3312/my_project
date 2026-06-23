@@ -1,0 +1,43 @@
+<script>
+    views['employee-list'] = async () => {
+        const data = await fetchData('/crm/api/employees/list/');
+        const employees = data.employees || [];
+
+        return `
+        <div class="card-header" style="margin-bottom:2rem;">
+            <h4>Employee Directory</h4>
+            ${currentUserIsStaff ? `<button class="btn btn-primary" onclick="openAddEmployeeModal()"><i data-lucide="user-plus"></i> Add Employee</button>` : ''}
+        </div>
+        <div class="card">
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Phone</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${employees.length ? employees.map(emp => `
+                            <tr>
+                                <td style="font-weight:600">${emp.name || '—'}</td>
+                                <td>${emp.email || '—'}</td>
+                                <td><span class="project-tag">${emp.role || '—'}</span></td>
+                                <td>${emp.phone || '—'}</td>
+                                <td>
+                                    <div style="display:flex;gap:0.5rem;">
+                                        <button class="btn btn-outline btn-sm" onclick="viewEmployeeProfile(${emp.id})"><i data-lucide="eye" style="width:14px"></i></button>
+                                        ${currentUserIsStaff ? `<button class="btn btn-outline btn-sm" onclick="editEmployee(${emp.id})"><i data-lucide="edit-2" style="width:14px"></i></button>` : ''}
+                                    </div>
+                                </td>
+                            </tr>`).join('')
+                        : '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--secondary)">No employees found.</td></tr>'}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    };
+</script>

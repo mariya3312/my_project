@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - Leave{% endblock %}
+
+{% block page_title %}Leave{% endblock %}
+{% block page_subtitle %}{% if user.is_staff %}Review employee leave requests{% else %}Apply and track your leave requests{% endif %}{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/leaves.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('leaves');
+    });
+</script>
+{% endblock %}

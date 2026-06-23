@@ -1,0 +1,29 @@
+<script>
+    views.projects = async () => {
+        allProjects = await fetchData('/crm/api/projects/');
+        return `
+        <div class="card-header" style="margin-bottom:2rem;">
+            <h4>Projects</h4>
+            <button class="btn btn-primary" onclick="openProjectModal()"><i data-lucide="plus"></i> New Project</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.5rem;">
+            ${allProjects.map(p => `
+                <div class="card stat-card">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:1rem">
+                        <div class="stat-icon" style="background:rgba(99,102,241,0.1);color:var(--primary);margin:0"><i data-lucide="folder"></i></div>
+                        <div style="display:flex;gap:0.5rem">
+                            <button class="btn btn-outline" style="padding:0.4rem" onclick="switchView('projectDetails',${p.id})"><i data-lucide="eye"></i></button>
+                            <button class="btn btn-outline" style="padding:0.4rem" onclick="openProjectModal(${p.id})"><i data-lucide="edit-3"></i></button>
+                            <button class="btn btn-danger btn-outline" style="padding:0.4rem" onclick="deleteProject(${p.id})"><i data-lucide="trash-2"></i></button>
+                        </div>
+                    </div>
+                    <h3 style="font-size:1.25rem;font-weight:700;color:var(--text-heading);margin-bottom:0.5rem">${p.name}</h3>
+                    <p style="font-size:0.875rem;color:var(--secondary);line-height:1.5;margin-bottom:1.5rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.625rem;">${p.description || 'No description'}</p>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:1rem;border-top:1px solid var(--border);font-size:0.75rem;color:var(--secondary);font-weight:500">
+                        <span>Start: ${p.start_date || '-'}</span>
+                        <span>End: ${p.end_date || '-'}</span>
+                    </div>
+                </div>`).join('')}
+        </div>`;
+    };
+</script>

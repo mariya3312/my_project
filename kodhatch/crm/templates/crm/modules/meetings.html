@@ -1,0 +1,52 @@
+<script>
+    views.meetings = async () => {
+        const [meetings, projects] = await Promise.all([
+            fetchData('/crm/api/meetings/'),
+            fetchData('/crm/api/projects/')
+        ]);
+        allProjects = projects;
+        window.meetingDataStore = meetings;
+
+        window.renderMeetingFilters = function () {
+            const sel = document.getElementById('meeting-filter-project').value;
+            const filtered = sel==='All' ? window.meetingDataStore : window.meetingDataStore.filter(m=>m.project_id==sel);
+            document.getElementById('meeting-list-container').innerHTML = filtered.map(m=>`
+                <div class="card stat-card">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:1rem">
+                        <div class="stat-icon" style="background:rgba(99,102,241,0.1);color:var(--primary);margin:0"><i data-lucide="users"></i></div>
+                        <div style="display:flex;gap:0.5rem">
+                            <button class="btn btn-outline" style="padding:0.4rem;color:var(--success)" onclick="openMeetingNoteModal(${m.id},'${(m.notes||'').replace(/'/g,"\\'").replace(/\n/g,'\\n')}')"><i data-lucide="file-text"></i></button>
+                            <button class="btn btn-outline" style="padding:0.4rem" onclick="openMeetingModal(${m.id},'${m.title.replace(/'/g,"\\'")}','${m.datetime}',${m.project_id})"><i data-lucide="edit-3"></i></button>
+                            <button class="btn btn-outline" style="padding:0.4rem;color:var(--danger)" onclick="deleteMeeting(${m.id})"><i data-lucide="trash-2"></i></button>
+                        </div>
+                    </div>
+                    <h4 style="margin-bottom:0.5rem">${m.title}</h4>
+                    <span class="project-tag">${m.project_name||'General'}</span>
+                    <div style="display:flex;gap:0.5rem;margin:0.75rem 0;">
+                        <div style="background:rgba(99,102,241,0.08);padding:0.3rem 0.6rem;border-radius:6px;display:inline-flex;align-items:center;gap:0.4rem;color:var(--primary);font-size:0.75rem;font-weight:600;">
+                            <i data-lucide="calendar" style="width:14px;height:14px;"></i>${new Date(m.datetime).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+                        </div>
+                        <div style="background:rgba(245,158,11,0.08);padding:0.3rem 0.6rem;border-radius:6px;display:inline-flex;align-items:center;gap:0.4rem;color:var(--warning);font-size:0.75rem;font-weight:600;">
+                            <i data-lucide="clock" style="width:14px;height:14px;"></i>${new Date(m.datetime).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}
+                        </div>
+                    </div>
+                    <p style="font-size:0.875rem;color:var(--secondary);line-height:1.5">${m.notes||'No notes available'}</p>
+                </div>`).join('') || '<p style="color:var(--secondary);padding:1rem">No meetings found.</p>';
+            lucide.createIcons();
+        };
+
+        setTimeout(() => window.renderMeetingFilters(), 50);
+        return `
+        <div class="card-header" style="margin-bottom:2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div style="display:flex;align-items:center;gap:1rem;">
+                <h4 style="margin:0">Meetings</h4>
+                <select id="meeting-filter-project" class="form-control" style="width:auto;" onchange="renderMeetingFilters()">
+                    <option value="All">All Projects</option>
+                    ${allProjects.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="openMeetingModal()"><i data-lucide="plus"></i> Schedule Meeting</button>
+        </div>
+        <div id="meeting-list-container" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.5rem;"></div>`;
+    };
+</script>

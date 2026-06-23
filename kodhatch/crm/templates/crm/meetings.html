@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - Meetings{% endblock %}
+
+{% block page_title %}Meetings{% endblock %}
+{% block page_subtitle %}Schedule and manage meetings{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/meetings.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('meetings');
+    });
+</script>
+{% endblock %}

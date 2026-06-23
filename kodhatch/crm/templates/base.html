@@ -1,0 +1,1104 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <style>
+.logo-wrapper-compact {
+    width: 100%;
+    padding: 20px; /* Increased padding slightly to accommodate the larger logo */
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1); 
+    margin-bottom: 10px; 
+}
+
+.sidebar-logo {
+    width: 100%;
+    /* Increase this value to make the logo larger */
+    /* 180px is a good next step; adjust further if needed */
+    max-width: 180px; 
+    height: auto;
+    object-fit: contain;
+}
+
+/* Required field star styling */
+.required-field::after {
+    content: ' *';
+    color: #ef4444;
+    font-weight: 700;
+}
+
+/* Form error message styling */
+.form-error {
+    color: #ef4444;
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    display: block;
+}
+
+.form-group.has-error .form-control {
+    border-color: #ef4444;
+    background-color: rgba(239, 68, 68, 0.05);
+}
+
+/* Error container in modal */
+.form-errors {
+    background-color: rgba(239, 68, 68, 0.1);
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    color: #ef4444;
+    font-size: 0.875rem;
+}
+
+.form-errors ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.form-errors li {
+    margin-bottom: 0.25rem;
+}
+
+.form-errors li:before {
+    content: '• ';
+    margin-right: 0.5rem;
+}
+
+/* Enhanced Dark Mode Date/Time Picker Styling */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+    background-color: var(--bg);
+    color: var(--text-heading);
+    accent-color: var(--primary);
+}
+
+/* Dark mode - ensure white text visibility */
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="time"],
+[data-theme="dark"] input[type="datetime-local"] {
+    background-color: #1e293b;
+    color: #f1f5f9;
+    caret-color: #f1f5f9;
+    accent-color: #6366f1;
+}
+
+/* Calendar icon color in dark mode */
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8) brightness(1.2);
+    opacity: 0.8;
+}
+
+[data-theme="dark"] input[type="date"]:hover::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="time"]:hover::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="datetime-local"]:hover::-webkit-calendar-picker-indicator {
+    opacity: 1;
+}</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Kodhatch{% endblock %}</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script>const views = {};</script>
+    <link rel="stylesheet" href="{% static 'crm/style.css' %}">
+</head>
+<body>
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <aside id="sidebar">
+    <!-- Updated HTML -->
+<div class="logo-wrapper-compact">
+    <img src="{% static 'crm/images/logo.png' %}" alt="KOD HATCH Logo" class="sidebar-logo">
+     
+</div>
+        <nav class="nav-group">
+            <a href="{% url 'crm:dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <i data-lucide="layout-dashboard"></i>Dashboard
+            </a>
+            <a href="{% url 'crm:projects' %}" class="nav-item {% if request.resolver_match.url_name == 'projects' or request.resolver_match.url_name == 'project_detail' %}active{% endif %}">
+                <i data-lucide="folder-kanban"></i>Projects
+            </a>
+            <a href="{% url 'crm:tasks' %}" class="nav-item {% if request.resolver_match.url_name == 'tasks' %}active{% endif %}">
+                <i data-lucide="check-square"></i>Tasks
+            </a>
+            <a href="{% url 'crm:meetings' %}" class="nav-item {% if request.resolver_match.url_name == 'meetings' %}active{% endif %}">
+                <i data-lucide="users"></i>Meetings
+            </a>
+            <a href="{% url 'crm:reminders' %}" class="nav-item {% if request.resolver_match.url_name == 'reminders' %}active{% endif %}">
+                <i data-lucide="bell"></i>Reminders
+            </a>
+            <a href="{% url 'crm:leaves' %}" class="nav-item {% if request.resolver_match.url_name == 'leaves' %}active{% endif %}">
+                <i data-lucide="calendar-minus"></i>Leave
+            </a>
+            <a href="{% url 'crm:calendar' %}" class="nav-item {% if request.resolver_match.url_name == 'calendar' %}active{% endif %}">
+                <i data-lucide="calendar"></i>Calendar
+            </a>
+            <a href="{% url 'crm:timeline' %}" class="nav-item {% if request.resolver_match.url_name == 'timeline' %}active{% endif %}">
+                <i data-lucide="bar-chart-3"></i>Timeline
+            </a>
+            <a href="{% url 'crm:employee' %}" class="nav-item {% if request.resolver_match.url_name == 'employee' %}active{% endif %}">
+                <i data-lucide="user-circle"></i>MY PROFILE
+            </a>
+            {% if user.is_staff %}
+            <a href="{% url 'crm:employee_list' %}" class="nav-item {% if request.resolver_match.url_name == 'employee_list' %}active{% endif %}">
+                <i data-lucide="users"></i>Employees
+            </a>
+            {% endif %}
+        </nav>
+        <div class="nav-group" style="margin-top:2rem;border-top:1px solid var(--border);padding-top:1.5rem;">
+            <a href="{% url 'crm:logout' %}" class="nav-item" style="color:var(--danger)">
+                <i data-lucide="log-out"></i>Logout
+            </a>
+        </div>
+    </aside>
+
+    <main>
+        <header>
+            <div style="display:flex;align-items:center;gap:1rem;">
+                <button class="mobile-menu-btn" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+                <div class="header-title">
+                    <h2 id="view-title">{% block page_title %}Dashboard{% endblock %}</h2>
+                    <p id="view-subtitle">{% block page_subtitle %}Welcome back, {{ user.username }}{% endblock %}</p>
+                </div>
+            </div>
+            <div class="user-menu">
+                <button class="notification-btn" id="theme-toggle" onclick="toggleTheme()">
+                    <i data-lucide="moon" id="theme-icon"></i>
+                </button>
+                <div style="text-align:right">
+                    <p style="font-weight:700;color:var(--text-heading);font-size:0.9375rem;">{{ user.username }}</p>
+                    <p style="font-size:0.75rem;color:var(--secondary);">{% if user.is_staff %}Admin{% else %}Employee{% endif %}</p>
+                </div>
+                <div style="width:44px;height:44px;border-radius:12px;background:var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text-heading)">
+                    {{ user.username.0|upper }}
+                </div>
+            </div>
+        </header>
+
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <!-- ═══════════ MODALS ═══════════ -->
+
+    <!-- Project Modal -->
+    <div id="project-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4 id="project-modal-title">Project</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('project-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="project-form">
+                {% csrf_token %}
+                <input type="hidden" id="project-id">
+                <div class="form-group"><label>Name</label><input type="text" id="project-name" class="form-control" required></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Start Date</label><input type="date" id="project-start" class="form-control"></div>
+                    <div class="form-group"><label>End Date</label><input type="date" id="project-end" class="form-control"></div>
+                </div>
+                <div class="form-group"><label>Description</label><textarea id="project-desc" class="form-control" rows="3"></textarea></div>
+                <div class="form-group"><label>Bug Sheet URL</label><input type="url" id="project-url" class="form-control"></div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('project-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Meeting Modal -->
+    <div id="meeting-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4 id="meeting-modal-title">Meeting Details</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('meeting-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="meeting-form">
+                {% csrf_token %}
+                <input type="hidden" id="meeting-id">
+                <div class="form-group"><label>Project</label><select id="meeting-project" class="form-control"></select></div>
+                <div class="form-group"><label>Meeting Title</label><input type="text" id="meeting-title" class="form-control" required></div>
+                <div class="form-group"><label>Date & Time</label><input type="datetime-local" id="meeting-datetime" class="form-control" required></div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('meeting-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Save Meeting</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reminder Modal -->
+    <div id="reminder-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4 id="reminder-modal-title">Reminder</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('reminder-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="reminder-form">
+                {% csrf_token %}
+                <input type="hidden" id="reminder-id">
+                <div class="form-group"><label>Project</label><select id="reminder-project" class="form-control"></select></div>
+                <div class="form-group"><label>Title</label><input type="text" id="reminder-title" class="form-control" required></div>
+                <div class="form-group"><label>Date & Time</label><input type="datetime-local" id="reminder-datetime" class="form-control" required></div>
+                <div class="form-group"><label>Description</label><textarea id="reminder-description" class="form-control" rows="3" placeholder="Additional details"></textarea></div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('reminder-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Meeting Note Modal -->
+    <div id="meeting-note-modal" class="modal-overlay">
+        <div class="modal" style="max-width:800px;width:90%;">
+            <div class="card-header">
+                <h4 id="meeting-note-modal-title">Meeting Notes</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('meeting-note-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <input type="hidden" id="meeting-note-id">
+            <div id="meeting-note-editor" contenteditable="true"
+                 style="min-height:250px;border:1px solid var(--border);border-radius:8px;padding:1rem;font-size:0.875rem;outline:none;background:var(--card);color:var(--text-body);margin-bottom:0.5rem;"
+                 placeholder="Type notes here..."></div>
+            <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('meeting-note-modal')">Cancel</button>
+                <button type="button" class="btn btn-primary" style="flex:1" onclick="submitMeetingNote()">Save Note</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Modal -->
+    <div id="task-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4 id="task-modal-title">Add New Task</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('task-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="task-form">
+                {% csrf_token %}
+                <input type="hidden" id="task-id">
+                <div class="form-group">
+                    <label>Project</label>
+                    <div class="project-picker" id="task-project-picker">
+                        <div class="picker-trigger" onclick="togglePicker('task-picker-menu')">
+                            <div style="display:flex;align-items:center;gap:0.75rem">
+                                <i data-lucide="layers" style="width:18px;color:var(--secondary)"></i>
+                                <span id="task-selected-project-name">Select Project</span>
+                            </div>
+                            <i data-lucide="chevron-down" style="width:16px;color:var(--secondary)"></i>
+                        </div>
+                        <div class="picker-menu" id="task-picker-menu"></div>
+                        <input type="hidden" id="task-project" value="">
+                    </div>
+                </div>
+                <div class="form-group"><label>Task Title</label><input type="text" id="task-title" class="form-control" required></div>
+                <div class="form-group">
+                    <label>Priority</label>
+                    <select id="task-priority" class="form-control">
+                        <option value="High">High Priority</option>
+                        <option value="Medium" selected>Medium Priority</option>
+                        <option value="Low">Low Priority</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Created By</label>
+                    <input type="text" id="task-creator-display" class="form-control" value="{{ request.user.username }}" disabled>
+                    <input type="hidden" name="creator" value="{{ request.user.id }}">
+                </div>
+
+                <div class="form-group" id="assignee-container">
+                    <label>Assignee</label>
+                    <select id="task-assignee" class="form-control" name="assignee">
+                        <option value="{{ request.user.id }}">Self (Assign to me)</option>
+                        {% for user in project_members %}
+                            {% if user.id != request.user.id %}
+                                <option value="{{ user.id }}">{{ user.username }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group"><label>Description</label><textarea id="task-desc" class="form-control" rows="3"></textarea></div>
+                <div class="form-group"><label>Reference Link (Optional)</label><input type="url" id="task-link" class="form-control" placeholder="https://..."></div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('task-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Leave Modal -->
+    <div id="leave-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4>Apply for Leave</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('leave-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="leave-form">
+                {% csrf_token %}
+                {% if user.is_staff %}
+                <div class="form-group" id="leave-employee-container">
+                    <label>Employee</label>
+                    <select id="leave-employee" class="form-control">
+                        <option value="">Select employee</option>
+                    </select>
+                </div>
+                {% endif %}
+                <div class="form-group"><label>Date</label><input type="date" id="leave-date" class="form-control" required></div>
+                <div class="form-group"><label>Reason</label><textarea id="leave-reason" class="form-control" rows="2" required></textarea></div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('leave-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Attendance Edit Modal -->
+    <div id="attendance-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4>Edit Time Log</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('attendance-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="attendance-form">
+                {% csrf_token %}
+                <input type="hidden" id="edit-attendance-id">
+                <div class="form-group"><label>Check In Time</label><input type="time" id="edit-check-in" class="form-control" required></div>
+                <div class="form-row">
+                    <div class="form-group"><label>Check Out Date</label><input type="date" id="edit-check-out-date" class="form-control"></div>
+                    <div class="form-group"><label>Check Out Time</label><input type="time" id="edit-check-out" class="form-control"></div>
+                </div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('attendance-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Update Log</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Check-in Modal -->
+    <div id="checkin-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4>Clock In – Select Task</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('checkin-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Recent Pending Tasks</label>
+                <div id="checkin-task-list" class="task-selector-list"></div>
+            </div>
+            <div class="form-group">
+                <label>Or manually enter current task</label>
+                <input type="text" id="checkin-task-manual" class="form-control" placeholder="What are you working on?">
+            </div>
+            <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                <button class="btn btn-outline" style="flex:1" onclick="closeModal('checkin-modal')">Cancel</button>
+                <button class="btn btn-primary" style="flex:1" onclick="submitCheckIn()">Start Working</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Note View Modal -->
+    <div id="note-view-modal" class="modal-overlay">
+        <div class="modal" style="max-width:800px;width:90%;">
+            <div class="card-header">
+                <h4 id="note-view-title">View Note</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('note-view-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <div id="note-view-content" style="padding:1rem 0;font-size:0.875rem;line-height:1.6;color:var(--text-body);max-height:60vh;overflow-y:auto;"></div>
+            <div style="text-align:right;margin-top:1.5rem;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('note-view-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Check-out Modal -->
+    <div id="checkout-modal" class="modal-overlay">
+        <div class="modal" style="max-width:450px;">
+            <div class="card-header" style="margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:0.75rem;">
+                    <div style="width:40px;height:40px;border-radius:12px;background:rgba(239,68,68,0.1);color:var(--danger);display:flex;align-items:center;justify-content:center;">
+                        <i data-lucide="log-out"></i>
+                    </div>
+                    <h4 style="margin:0;">Clock Out</h4>
+                </div>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('checkout-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <div id="checkout-active-task" style="margin-bottom:1.5rem;padding:1.25rem;background:var(--bg);border:1px solid var(--border);border-radius:16px;display:none;">
+                <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;color:var(--secondary);">
+                    <i data-lucide="activity" style="width:14px;height:14px;"></i>
+                    <span style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Current Task</span>
+                </div>
+                <div style="font-weight:700;color:var(--text-heading);font-size:1.125rem;margin-bottom:1rem;" id="checkout-task-title"></div>
+                <div style="display:flex;align-items:center;gap:0.75rem;padding-top:1rem;border-top:1px solid var(--border);">
+                    <input type="checkbox" id="task-is-completed" style="width:22px;height:22px;cursor:pointer;accent-color:var(--success);">
+                    <label for="task-is-completed" style="font-weight:600;cursor:pointer;font-size:0.9375rem;color:var(--text-heading);">Mark as completed</label>
+                </div>
+            </div>
+            <div id="checkout-task-entry" style="margin-bottom:2rem;display:none;">
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:0.5rem;">
+                        <i data-lucide="plus-circle" style="width:14px;height:14px;color:var(--primary);"></i>
+                        Next Task / Follow-up (Optional)
+                    </label>
+                    <input type="text" id="checkout-task-title-input" class="form-control" placeholder="What's the plan for next time?" style="padding:0.875rem;">
+                </div>
+                <div style="display:flex;align-items:center;gap:0.75rem;margin-top:1rem;padding-left:0.25rem;">
+                    <input type="checkbox" id="new-task-is-completed" style="width:20px;height:20px;cursor:pointer;accent-color:var(--primary);">
+                    <label for="new-task-is-completed" style="font-weight:500;cursor:pointer;font-size:0.875rem;color:var(--secondary);">Mark this new task as completed</label>
+                </div>
+            </div>
+            <div style="display:flex;gap:1rem;">
+                <button class="btn btn-outline" style="flex:1;justify-content:center;" onclick="closeModal('checkout-modal')">Stay Active</button>
+                <button class="btn btn-danger" style="flex:1.2;justify-content:center;background:linear-gradient(135deg,#f43f5e,#e11d48);" onclick="submitCheckOut()">
+                    <i data-lucide="power"></i> Finish Session
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Employee Edit Modal -->
+    <div id="employee-modal" class="modal-overlay">
+        <div class="modal" style="max-width:560px;">
+            <div class="card-header">
+                <h4>Edit Profile</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('employee-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <form id="employee-form">
+                {% csrf_token %}
+                <div id="employee-form-errors" class="form-errors" style="display:none;"></div>
+                <p style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--secondary);margin-bottom:1rem;">Personal</p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="required-field">Full Name</label>
+                        <input type="text" id="emp-name" class="form-control" required>
+                        <span class="form-error" id="emp-name-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label class="required-field">Email</label>
+                        <input type="email" id="emp-email" class="form-control" required>
+                        <span class="form-error" id="emp-email-error"></span>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="required-field">Phone</label>
+                        <input type="tel" id="emp-phone" class="form-control" required>
+                        <span class="form-error" id="emp-phone-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>Date of Birth</label>
+                        <input type="date" id="emp-dob" class="form-control">
+                        <span class="form-error" id="emp-dob-error"></span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Address</label>
+                    <textarea id="emp-address" class="form-control" rows="2"></textarea>
+                    <span class="form-error" id="emp-address-error"></span>
+                </div>
+                <p style="font-size:0.75rem;font-weight:700;text-transform:uppercase;color:var(--secondary);margin:1.25rem 0 1rem;">Bank Details</p>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Bank Name</label>
+                        <input type="text" id="emp-bank-name" class="form-control">
+                        <span class="form-error" id="emp-bank-name-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>Branch</label>
+                        <input type="text" id="emp-branch" class="form-control">
+                        <span class="form-error" id="emp-branch-error"></span>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Account Number</label>
+                        <input type="text" id="emp-acc-no" class="form-control" autocomplete="off">
+                        <span class="form-error" id="emp-acc-no-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>IFSC Code</label>
+                        <input type="text" id="emp-ifsc" class="form-control">
+                        <span class="form-error" id="emp-ifsc-error"></span>
+                    </div>
+                </div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('employee-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Employee Profile View Modal -->
+    <div id="emp-view-modal" class="modal-overlay">
+        <div class="modal" style="max-width:560px;">
+            <div class="card-header">
+                <h4>Employee Profile</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('emp-view-modal')"><i data-lucide="x"></i></button>
+            </div>
+            <div id="emp-view-content"></div>
+            <div style="text-align:right;margin-top:1.5rem;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('emp-view-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Employee Modal -->
+    <div id="add-employee-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="card-header">
+                <h4 id="add-employee-modal-title">Add New Employee</h4>
+                <button class="btn btn-outline" style="padding:0.4rem" onclick="closeModal('add-employee-modal')"><i data-lucide="x"></i></button>
+            </div>
+            {% if user.is_staff %}
+            <form id="add-employee-form">
+                {% csrf_token %}
+                <div id="add-employee-form-errors" class="form-errors" style="display:none;"></div>
+                <div class="form-group">
+                    <label class="required-field">Full Name</label>
+                    <input type="text" id="new-emp-name" class="form-control" required>
+                    <span class="form-error" id="new-emp-name-error"></span>
+                </div>
+                <div class="form-group">
+                    <label class="required-field">Email</label>
+                    <input type="email" id="new-emp-email" class="form-control" required>
+                    <span class="form-error" id="new-emp-email-error"></span>
+                </div>
+                <div class="form-group">
+                    <label class="required-field">Role</label>
+                    <input type="text" id="new-emp-role" class="form-control" required>
+                    <span class="form-error" id="new-emp-role-error"></span>
+                </div>
+                <div class="form-group">
+                    <label>Address</label>
+                    <input type="text" id="new-emp-address" class="form-control">
+                    <span class="form-error" id="new-emp-address-error"></span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Phone</label>
+                        <input type="tel" id="new-emp-phone" class="form-control">
+                        <span class="form-error" id="new-emp-phone-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>Date of Birth</label>
+                        <input type="date" id="new-emp-dob" class="form-control">
+                        <span class="form-error" id="new-emp-dob-error"></span>
+                    </div>
+                </div>
+                <hr style="border:none;border-top:1px solid var(--border);margin:1rem 0;">
+                <div class="form-group">
+                    <label>Bank Name</label>
+                    <input type="text" id="new-emp-bank-name" class="form-control">
+                    <span class="form-error" id="new-emp-bank-name-error"></span>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Account Number</label>
+                        <input type="text" id="new-emp-acc-no" class="form-control" autocomplete="off">
+                        <span class="form-error" id="new-emp-acc-no-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>IFSC Code</label>
+                        <input type="text" id="new-emp-ifsc" class="form-control">
+                        <span class="form-error" id="new-emp-ifsc-error"></span>
+                    </div>
+                </div>
+                <div style="display:flex;gap:1rem;margin-top:1.5rem;">
+                    <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('add-employee-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary" style="flex:1" id="add-employee-submit-btn">Add Employee</button>
+                </div>
+            </form>
+            {% else %}
+            <p style="padding:2rem;text-align:center;">You do not have permission to add employees.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Notification Popups -->
+    <div id="rest-reminder" class="notification-popup timer-popup">
+        <div class="popup-icon"><i data-lucide="coffee"></i></div>
+        <h4 style="margin-bottom:0.5rem;color:var(--text-heading)">Time for a break!</h4>
+        <p id="rest-reminder-text" style="font-size:0.875rem;color:var(--secondary)">You've been working hard for an hour. Stretch your legs and grab some water.</p>
+    </div>
+
+    <div id="goal-notification" class="notification-popup goal-popup">
+        <div class="popup-icon"><i data-lucide="trophy"></i></div>
+        <h4 style="margin-bottom:0.5rem;color:var(--text-heading)">Goal Accomplished!</h4>
+        <p style="font-size:0.875rem;color:var(--secondary)">You've completed your 8-hour daily goal. Excellent work today!</p>
+    </div>
+
+    <script>
+        const currentUserIsStaff = {{ user.is_staff|yesno:"true,false" }};
+        const currentUsername = "{{ user.username }}";
+        lucide.createIcons();
+
+        // Employee Form Validation
+        const employeeForm = document.getElementById('employee-form');
+        if (employeeForm) {
+            employeeForm.onsubmit = async (e) => {
+                e.preventDefault();
+                
+                // Clear previous errors
+                clearEmployeeErrors();
+                
+                // Get form values
+                const data = {
+                    name: document.getElementById('emp-name').value.trim(),
+                    email: document.getElementById('emp-email').value.trim(),
+                    phone: document.getElementById('emp-phone').value.trim(),
+                    date_of_birth: document.getElementById('emp-dob').value,
+                    address: document.getElementById('emp-address').value.trim(),
+                    bank_name: document.getElementById('emp-bank-name').value.trim(),
+                    branch: document.getElementById('emp-branch').value.trim(),
+                    bank_acc_no: document.getElementById('emp-acc-no').value.trim(),
+                    ifsc_code: document.getElementById('emp-ifsc').value.trim()
+                };
+
+                // Validate on client side
+                const errors = validateEmployeeForm(data);
+                if (Object.keys(errors).length > 0) {
+                    displayEmployeeErrors(errors);
+                    return;
+                }
+
+                // Submit to server
+                try {
+                    const response = await postData('/crm/api/employee/profile/update/', data);
+                    closeModal('employee-modal');
+                    switchView('employee');
+                } catch (error) {
+                    console.error('Error saving employee data:', error);
+                    alert('Error saving profile. Please try again.');
+                }
+            };
+        }
+
+        // Employee Form Validation Functions
+        function validateEmployeeForm(data) {
+            const errors = {};
+
+            // Full Name validation
+            if (!data.name) {
+                errors.name = 'Full name is required';
+            } else if (data.name.length < 2) {
+                errors.name = 'Name must be at least 2 characters long';
+            } else if (data.name.length > 100) {
+                errors.name = 'Name cannot exceed 100 characters';
+            } else if (!/^[a-zA-Z\s\-'.]+$/.test(data.name)) {
+                errors.name = 'Name can only contain letters, spaces, hyphens, and apostrophes';
+            }
+
+            // Email validation
+            if (!data.email) {
+                errors.email = 'Email is required';
+            } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+                errors.email = 'Enter a valid email address';
+            } else if (data.email.length > 254) {
+                errors.email = 'Email cannot exceed 254 characters';
+            }
+
+            // Phone validation
+            if (!data.phone) {
+                errors.phone = 'Phone number is required';
+            } else {
+                const digitsOnly = data.phone.replace(/[^\d]/g, '');
+                if (digitsOnly.length < 10) {
+                    errors.phone = 'Phone number must contain at least 10 digits';
+                } else if (data.phone.length > 15) {
+                    errors.phone = 'Phone number cannot exceed 15 characters';
+                } else if (!/^[0-9\s\-\+\(\)]+$/.test(data.phone)) {
+                    errors.phone = 'Phone number can only contain digits, spaces, hyphens, plus, parentheses';
+                }
+            }
+
+            // Date of Birth validation
+            if (data.date_of_birth) {
+                const dob = new Date(data.date_of_birth);
+                const today = new Date();
+                
+                if (dob > today) {
+                    errors.date_of_birth = 'Date of birth cannot be in the future';
+                } else {
+                    const age = Math.floor((today - dob) / (365.25 * 24 * 60 * 60 * 1000));
+                    if (age < 18) {
+                        errors.date_of_birth = 'Employee must be at least 18 years old';
+                    }
+                }
+            }
+
+            // Address validation
+            if (data.address) {
+                if (data.address.length < 5) {
+                    errors.address = 'Address must be at least 5 characters long';
+                } else if (data.address.length > 500) {
+                    errors.address = 'Address cannot exceed 500 characters';
+                }
+            }
+
+            // Bank Name validation
+            if (data.bank_name) {
+                if (data.bank_name.length < 2) {
+                    errors.bank_name = 'Bank name must be at least 2 characters long';
+                } else if (data.bank_name.length > 100) {
+                    errors.bank_name = 'Bank name cannot exceed 100 characters';
+                } else if (!/^[a-zA-Z\s\-\.&]+$/.test(data.bank_name)) {
+                    errors.bank_name = 'Bank name can only contain letters, spaces, hyphens, periods, and ampersands';
+                }
+            }
+
+            // Branch validation
+            if (data.branch) {
+                if (data.branch.length < 2) {
+                    errors.branch = 'Branch must be at least 2 characters long';
+                } else if (data.branch.length > 100) {
+                    errors.branch = 'Branch cannot exceed 100 characters';
+                } else if (!/^[a-zA-Z0-9\s\-\.&]+$/.test(data.branch)) {
+                    errors.branch = 'Branch can only contain letters, numbers, spaces, hyphens, periods, and ampersands';
+                }
+            }
+
+            // Bank Account Number validation
+            if (data.bank_acc_no) {
+                if (data.bank_acc_no.length < 9) {
+                    errors.bank_acc_no = 'Bank account number must be at least 9 characters';
+                } else if (data.bank_acc_no.length > 20) {
+                    errors.bank_acc_no = 'Bank account number cannot exceed 20 characters';
+                } else if (!/^[0-9]{9,20}$/.test(data.bank_acc_no)) {
+                    errors.bank_acc_no = 'Bank account number must be 9-20 digits with no special characters';
+                }
+            }
+
+            // IFSC Code validation
+            if (data.ifsc_code) {
+                if (data.ifsc_code.length !== 11) {
+                    errors.ifsc_code = 'IFSC code must be exactly 11 characters';
+                } else if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(data.ifsc_code)) {
+                    errors.ifsc_code = 'IFSC code format is invalid. Format: 4 letters, then 0, then 6 alphanumeric (e.g., ABCD0123456)';
+                }
+            }
+
+            // Bank details validation - if any is provided, all must be provided
+            const hasBankName = data.bank_name;
+            const hasBankAcc = data.bank_acc_no;
+            const hasBranch = data.branch;
+            const hasIFSC = data.ifsc_code;
+            
+            const bankDetailsFilled = [hasBankName, hasBankAcc, hasBranch, hasIFSC].filter(x => x).length;
+            
+            if (bankDetailsFilled > 0 && bankDetailsFilled < 4) {
+                errors.bank_details = 'Please provide all bank details (Bank Name, Branch, Account Number, and IFSC Code) or leave them blank';
+            }
+
+            return errors;
+        }
+
+        function displayEmployeeErrors(errors) {
+            const errorContainer = document.getElementById('employee-form-errors');
+            const form = document.getElementById('employee-form');
+            
+            if (Object.keys(errors).length === 0) {
+                errorContainer.style.display = 'none';
+                return;
+            }
+
+            // Display error summary
+            let errorHTML = '<ul>';
+            for (const [field, message] of Object.entries(errors)) {
+                errorHTML += `<li>${message}</li>`;
+            }
+            errorHTML += '</ul>';
+            
+            errorContainer.innerHTML = errorHTML;
+            errorContainer.style.display = 'block';
+
+            // Field ID mapping
+            const fieldMapping = {
+                'name': 'emp-name',
+                'email': 'emp-email',
+                'phone': 'emp-phone',
+                'date_of_birth': 'emp-dob',
+                'address': 'emp-address',
+                'bank_name': 'emp-bank-name',
+                'branch': 'emp-branch',
+                'bank_acc_no': 'emp-acc-no',
+                'ifsc_code': 'emp-ifsc',
+                'bank_details': 'emp-bank-name'
+            };
+
+            // Highlight individual fields
+            for (const field of Object.keys(errors)) {
+                const fieldId = fieldMapping[field];
+                if (fieldId) {
+                    const fieldElement = document.getElementById(fieldId);
+                    const errorElement = document.getElementById(`${fieldId}-error`);
+                    
+                    if (fieldElement && errorElement) {
+                        fieldElement.parentElement.classList.add('has-error');
+                        errorElement.textContent = errors[field];
+                    }
+                }
+            }
+
+            // Scroll to error
+            errorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function clearEmployeeErrors() {
+            const errorContainer = document.getElementById('employee-form-errors');
+            errorContainer.style.display = 'none';
+            errorContainer.innerHTML = '';
+
+            // Clear field errors
+            const form = document.getElementById('employee-form');
+            const formGroups = form.querySelectorAll('.form-group');
+            formGroups.forEach(group => {
+                group.classList.remove('has-error');
+                const errorSpan = group.querySelector('.form-error');
+                if (errorSpan) {
+                    errorSpan.textContent = '';
+                }
+            });
+        }
+
+        // Add Employee Form Validation
+        const addEmployeeForm = document.getElementById('add-employee-form');
+        if (addEmployeeForm) {
+            addEmployeeForm.onsubmit = async (e) => {
+                e.preventDefault();
+                
+                // Clear previous errors
+                clearAddEmployeeErrors();
+                
+                // Get form values
+                const data = {
+                    name: document.getElementById('new-emp-name').value.trim(),
+                    email: document.getElementById('new-emp-email').value.trim(),
+                    phone: document.getElementById('new-emp-phone').value.trim(),
+                    date_of_birth: document.getElementById('new-emp-dob').value,
+                    address: document.getElementById('new-emp-address').value.trim(),
+                    bank_name: document.getElementById('new-emp-bank-name').value.trim(),
+                    branch: '', // Not in add form, but keeping for consistency
+                    bank_acc_no: document.getElementById('new-emp-acc-no').value.trim(),
+                    ifsc_code: document.getElementById('new-emp-ifsc').value.trim(),
+                    role: document.getElementById('new-emp-role').value.trim()
+                };
+
+                // Validate on client side
+                const errors = validateAddEmployeeForm(data);
+                if (Object.keys(errors).length > 0) {
+                    displayAddEmployeeErrors(errors);
+                    return;
+                }
+
+                // Submit to server
+                try {
+                    const response = await postData('/crm/api/employee/add/', data);
+                    closeModal('add-employee-modal');
+                    // Reload employees list
+                    if (typeof switchView === 'function') {
+                        switchView('employee_list');
+                    }
+                } catch (error) {
+                    console.error('Error adding employee:', error);
+                    alert('Error adding employee. Please try again.');
+                }
+            };
+        }
+
+        // Add Employee Form Validation Functions
+        function validateAddEmployeeForm(data) {
+            const errors = {};
+
+            // Full Name validation
+            if (!data.name) {
+                errors.name = 'Full name is required';
+            } else if (data.name.length < 2) {
+                errors.name = 'Name must be at least 2 characters long';
+            } else if (data.name.length > 100) {
+                errors.name = 'Name cannot exceed 100 characters';
+            } else if (!/^[a-zA-Z\s\-'.]+$/.test(data.name)) {
+                errors.name = 'Name can only contain letters, spaces, hyphens, and apostrophes';
+            }
+
+            // Email validation
+            if (!data.email) {
+                errors.email = 'Email is required';
+            } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+                errors.email = 'Enter a valid email address';
+            } else if (data.email.length > 254) {
+                errors.email = 'Email cannot exceed 254 characters';
+            }
+
+            // Role validation
+            if (!data.role) {
+                errors.role = 'Role is required';
+            } else if (data.role.length > 50) {
+                errors.role = 'Role cannot exceed 50 characters';
+            }
+
+            // Phone validation (optional but if provided, must be valid)
+            if (data.phone) {
+                const digitsOnly = data.phone.replace(/[^\d]/g, '');
+                if (digitsOnly.length < 10) {
+                    errors.phone = 'Phone number must contain at least 10 digits';
+                } else if (data.phone.length > 15) {
+                    errors.phone = 'Phone number cannot exceed 15 characters';
+                } else if (!/^[0-9\s\-\+\(\)]+$/.test(data.phone)) {
+                    errors.phone = 'Phone number can only contain digits, spaces, hyphens, plus, parentheses';
+                }
+            }
+
+            // Date of Birth validation
+            if (data.date_of_birth) {
+                const dob = new Date(data.date_of_birth);
+                const today = new Date();
+                
+                if (dob > today) {
+                    errors.date_of_birth = 'Date of birth cannot be in the future';
+                } else {
+                    const age = Math.floor((today - dob) / (365.25 * 24 * 60 * 60 * 1000));
+                    if (age < 18) {
+                        errors.date_of_birth = 'Employee must be at least 18 years old';
+                    }
+                }
+            }
+
+            // Address validation
+            if (data.address) {
+                if (data.address.length < 5) {
+                    errors.address = 'Address must be at least 5 characters long';
+                } else if (data.address.length > 500) {
+                    errors.address = 'Address cannot exceed 500 characters';
+                }
+            }
+
+            // Bank Name validation
+            if (data.bank_name) {
+                if (data.bank_name.length < 2) {
+                    errors.bank_name = 'Bank name must be at least 2 characters long';
+                } else if (data.bank_name.length > 100) {
+                    errors.bank_name = 'Bank name cannot exceed 100 characters';
+                } else if (!/^[a-zA-Z\s\-\.&]+$/.test(data.bank_name)) {
+                    errors.bank_name = 'Bank name can only contain letters, spaces, hyphens, periods, and ampersands';
+                }
+            }
+
+            // Bank Account Number validation
+            if (data.bank_acc_no) {
+                if (data.bank_acc_no.length < 9) {
+                    errors.bank_acc_no = 'Bank account number must be at least 9 characters';
+                } else if (data.bank_acc_no.length > 20) {
+                    errors.bank_acc_no = 'Bank account number cannot exceed 20 characters';
+                } else if (!/^[0-9]{9,20}$/.test(data.bank_acc_no)) {
+                    errors.bank_acc_no = 'Bank account number must be 9-20 digits with no special characters';
+                }
+            }
+
+            // IFSC Code validation
+            if (data.ifsc_code) {
+                if (data.ifsc_code.length !== 11) {
+                    errors.ifsc_code = 'IFSC code must be exactly 11 characters';
+                } else if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(data.ifsc_code)) {
+                    errors.ifsc_code = 'IFSC code format is invalid. Format: 4 letters, then 0, then 6 alphanumeric (e.g., ABCD0123456)';
+                }
+            }
+
+            // Bank details validation - if any is provided, all must be provided
+            const hasBankName = data.bank_name;
+            const hasBankAcc = data.bank_acc_no;
+            const hasIFSC = data.ifsc_code;
+            
+            const bankDetailsFilled = [hasBankName, hasBankAcc, hasIFSC].filter(x => x).length;
+            
+            if (bankDetailsFilled > 0 && bankDetailsFilled < 3) {
+                errors.bank_details = 'Please provide all bank details (Bank Name, Account Number, and IFSC Code) or leave them blank';
+            }
+
+            return errors;
+        }
+
+        function displayAddEmployeeErrors(errors) {
+            const errorContainer = document.getElementById('add-employee-form-errors');
+            
+            if (Object.keys(errors).length === 0) {
+                errorContainer.style.display = 'none';
+                return;
+            }
+
+            // Display error summary
+            let errorHTML = '<ul>';
+            for (const [field, message] of Object.entries(errors)) {
+                errorHTML += `<li>${message}</li>`;
+            }
+            errorHTML += '</ul>';
+            
+            errorContainer.innerHTML = errorHTML;
+            errorContainer.style.display = 'block';
+
+            // Highlight individual fields
+            const fieldMapping = {
+                'name': 'new-emp-name',
+                'email': 'new-emp-email',
+                'role': 'new-emp-role',
+                'phone': 'new-emp-phone',
+                'address': 'new-emp-address',
+                'bank_name': 'new-emp-bank-name',
+                'bank_acc_no': 'new-emp-acc-no',
+                'ifsc_code': 'new-emp-ifsc',
+                'bank_details': 'new-emp-bank-name'
+            };
+
+            for (const field of Object.keys(errors)) {
+                const fieldId = fieldMapping[field];
+                if (fieldId) {
+                    const fieldElement = document.getElementById(fieldId);
+                    const errorElement = document.getElementById(`${fieldId}-error`);
+                    
+                    if (fieldElement && errorElement) {
+                        fieldElement.parentElement.classList.add('has-error');
+                        errorElement.textContent = errors[field];
+                    }
+                }
+            }
+
+            // Scroll to error
+            errorContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function clearAddEmployeeErrors() {
+            const errorContainer = document.getElementById('add-employee-form-errors');
+            if (errorContainer) {
+                errorContainer.style.display = 'none';
+                errorContainer.innerHTML = '';
+            }
+
+            // Clear field errors
+            const form = document.getElementById('add-employee-form');
+            if (form) {
+                const formGroups = form.querySelectorAll('.form-group');
+                formGroups.forEach(group => {
+                    group.classList.remove('has-error');
+                    const errorSpan = group.querySelector('.form-error');
+                    if (errorSpan) {
+                        errorSpan.textContent = '';
+                    }
+                });
+            }
+        }
+    </script>
+    <script src="{% static 'crm/main.js' %}"></script>
+</body>
+</html>

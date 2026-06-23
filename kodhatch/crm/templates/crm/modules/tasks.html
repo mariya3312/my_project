@@ -1,0 +1,296 @@
+<script>
+    views.tasks = async () => {
+        allProjects = await fetchData('/crm/api/projects/');
+        const currentUserId = Number('{{ request.user.id }}');
+        let statusPieChart = null;
+        let currentTasks = [];
+
+        const emptyState = (message) => (
+            `<p style="text-align:center;color:var(--secondary);padding:2rem">${message}</p>`
+        );
+
+        const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[char]));
+
+        const priorityRank = {
+            high: { High: 0, Medium: 1, Low: 2 },
+            medium: { Medium: 0, High: 1, Low: 2 },
+            low: { Low: 0, Medium: 1, High: 2 }
+        };
+
+        function sortTasks(tasks) {
+            const sortMode = document.getElementById('task-sort-order')?.value || 'medium';
+            const sorted = [...tasks];
+
+            if (sortMode === 'newest') {
+                return sorted;
+            }
+
+            const rank = priorityRank[sortMode] || priorityRank.medium;
+            return sorted.sort((a, b) => {
+                const priorityDiff = (rank[a.priority] ?? 99) - (rank[b.priority] ?? 99);
+                if (priorityDiff !== 0) return priorityDiff;
+                if (a.status !== b.status) return a.status === 'Pending' ? -1 : 1;
+                return b.id - a.id;
+            });
+        }
+
+        function renderStatusChart(tasks) {
+            const chartEl = document.getElementById('task-status-pie-chart');
+            if (!chartEl || typeof ApexCharts === 'undefined') return;
+
+            const pending = tasks.filter(t => t.status === 'Pending').length;
+            const completed = tasks.filter(t => t.status === 'Completed').length;
+            const total = pending + completed;
+            const chartSeries = total ? [pending, completed] : [1];
+            const chartLabels = total ? ['Pending', 'Completed'] : ['No Tasks'];
+            const chartColors = total ? ['#F59E0B', '#14B8A6'] : ['#334155'];
+
+            document.getElementById('task-status-pending-count').innerText = pending;
+            document.getElementById('task-status-completed-count').innerText = completed;
+            document.getElementById('task-status-total-count').innerText = total;
+
+            if (statusPieChart) {
+                statusPieChart.destroy();
+            }
+
+            chartEl.innerHTML = '';
+            statusPieChart = new ApexCharts(chartEl, {
+                chart: {
+                    type: 'donut',
+                    height: 260,
+                    fontFamily: 'inherit',
+                    toolbar: { show: false },
+                    background: 'transparent',
+                    animations: {
+                        enabled: true,
+                        easing: 'easeinout',
+                        speed: 600,
+                        animateGradually: { enabled: true, delay: 100 },
+                        dynamicAnimation: { enabled: true, speed: 350 }
+                    }
+                },
+                series: chartSeries,
+                labels: chartLabels,
+                colors: chartColors,
+                stroke: {
+                    width: 2,
+                    colors: ['#0F172A']
+                },
+                dataLabels: {
+                    enabled: total > 0,
+                    style: {
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        colors: ['#0F172A']
+                    },
+                    dropShadow: { enabled: false },
+                    formatter: (value) => `${Math.round(value)}%`
+                },
+                legend: {
+                    position: 'bottom',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    labels: { colors: '#CBD5E1' },
+                    markers: { radius: 4, width: 10, height: 10 },
+                    itemMargin: { horizontal: 10, vertical: 6 }
+                },
+                states: {
+                    hover: {
+                        filter: { type: 'lighten', value: 0.1 }
+                    }
+                },
+                plotOptions: {
+                    pie: {
+                        expandOnClick: false,
+                        donut: {
+                            size: '72%',
+                            labels: {
+                                show: true,
+                                name: {
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    color: '#94A3B8',
+                                    offsetY: -4
+                                },
+                                value: {
+                                    fontSize: '26px',
+                                    fontWeight: 800,
+                                    color: '#F1F5F9',
+                                    offsetY: 4,
+                                    formatter: (val) => val
+                                },
+                                total: {
+                                    show: true,
+                                    label: 'Total Tasks',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    color: '#94A3B8',
+                                    formatter: () => String(total)
+                                }
+                            }
+                        }
+                    }
+                },
+                tooltip: {
+                    theme: 'dark',
+                    style: { fontSize: '12px' },
+                    y: {
+                        formatter: (value) => `${value} task${value === 1 ? '' : 's'}`
+                    }
+                },
+                responsive: [{
+                    breakpoint: 480,
+                    options: {
+                        chart: { height: 220 },
+                        legend: { fontSize: '12px' }
+                    }
+                }]
+            });
+            statusPieChart.render();
+        }
+
+        function renderTaskCard(t) {
+            const done = t.status === 'Completed';
+            const assigneeName = escapeHtml(t.assignee_name || 'Unassigned');
+            const creatorName = escapeHtml(t.creator_name || '');
+            const assignedByText = creatorName ? `Assigned by: ${creatorName}` : 'Assigned by: Unknown';
+            const statusTimeText = done && t.completed_at
+                ? `Completed: ${escapeHtml(t.completed_at)}`
+                : `Created: ${escapeHtml(t.created_at)}`;
+
+            return `
+                <div class="task-item ${done ? 'is-done' : ''}" id="task-${t.id}" data-project-id="${t.project_id}" data-task-title="${escapeHtml(t.title)}">
+                    <div class="task-checkbox-container ${done ? 'done' : ''}" onclick="handleTaskToggle(${t.id},event)" title="${done ? 'Mark pending' : 'Mark completed'}">
+                        <i data-lucide="check" style="width:16px;height:16px;"></i>
+                    </div>
+                    <div class="task-body" style="flex:1;min-width:0;">
+                        <div class="task-title" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                            <span>${escapeHtml(t.title)}</span>
+                            <span class="priority-badge priority-${String(t.priority).toLowerCase()}">${escapeHtml(t.priority)}</span>
+                            <span class="priority-badge" style="background:${done ? 'rgba(20,184,166,0.12)' : 'rgba(245,158,11,0.12)'};color:${done ? '#14B8A6' : '#F59E0B'}">${escapeHtml(t.status)}</span>
+                        </div>
+                        <div style="margin:0.4rem 0;display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                            <span class="project-tag">${escapeHtml(t.project_name)}</span>
+                            <span style="font-size:0.75rem;color:var(--secondary);">Assigned to: ${assigneeName}</span>
+                            <span style="font-size:0.75rem;color:var(--secondary);">${assignedByText}</span>
+                        </div>
+                        ${t.description ? `<div style="font-size:0.8rem;color:var(--secondary)">${escapeHtml(t.description)}</div>` : ''}
+                        <div style="display:flex;justify-content:space-between;gap:0.75rem;font-size:0.75rem;color:var(--secondary);margin-top:0.5rem;flex-wrap:wrap;">
+                            <span>${statusTimeText}</span>
+                            <div style="display:flex;gap:0.5rem;">
+                                ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" rel="noopener" style="color:var(--primary)">Ref Link</a>` : ''}
+                                <button onclick="editTaskFromList(${t.id})" style="border:none;background:transparent;color:var(--primary);cursor:pointer;font-size:0.75rem;font-weight:700">Edit</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        window.editTaskFromList = function (id) {
+            const task = currentTasks.find(t => Number(t.id) === Number(id));
+            if (!task) return;
+            editTask(
+                task.id,
+                task.title || '',
+                task.description || '',
+                task.priority || 'Medium',
+                task.project_id,
+                task.project_name || '',
+                task.link || '',
+                task.assignee_id || null
+            );
+        };
+
+        window.renderFilteredTasks = async function () {
+            const projectId = document.getElementById('task-filter-project').value;
+            const url = '/crm/api/tasks/' + (projectId !== 'All' ? `?project_id=${projectId}` : '');
+            const tasks = await fetchData(url);
+            currentTasks = sortTasks(tasks);
+
+            const assignedToMe = currentTasks.filter(t => Number(t.assignee_id) === currentUserId);
+            const assignedToOthers = currentTasks.filter(t => Number(t.assignee_id) !== currentUserId);
+
+            document.getElementById('assigned-me-count').innerText = assignedToMe.length;
+            document.getElementById('assigned-others-count').innerText = assignedToOthers.length;
+            document.getElementById('assigned-me-tasks-list').innerHTML = assignedToMe.length
+                ? assignedToMe.map(renderTaskCard).join('')
+                : emptyState('No tasks assigned to you.');
+            document.getElementById('assigned-others-tasks-list').innerHTML = assignedToOthers.length
+                ? assignedToOthers.map(renderTaskCard).join('')
+                : emptyState('No tasks assigned to others.');
+
+            renderStatusChart(currentTasks);
+            lucide.createIcons();
+        };
+
+        setTimeout(() => window.renderFilteredTasks(), 50);
+        return `
+        <div class="card-header" style="margin-bottom:2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+                <h4>Task Management</h4>
+                <select id="task-filter-project" class="form-control" style="width:auto;padding:0.4rem 2.5rem 0.4rem 0.8rem;" onchange="renderFilteredTasks()">
+                    <option value="All">All Projects</option>
+                    ${allProjects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}
+                </select>
+                <select id="task-sort-order" class="form-control" style="width:auto;padding:0.4rem 2.5rem 0.4rem 0.8rem;" onchange="renderFilteredTasks()">
+                    <option value="medium" selected>Medium Priority First</option>
+                    <option value="high">High Priority First</option>
+                    <option value="low">Low Priority First</option>
+                    <option value="newest">Newest First</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="openTaskModal()"><i data-lucide="plus"></i> Add Task</button>
+        </div>
+
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div class="card-header" style="margin-bottom:1rem;">
+                <h4>Status Overview</h4>
+                <span style="font-size:0.8rem;color:var(--secondary);font-weight:700;">Total: <span id="task-status-total-count">0</span></span>
+            </div>
+            <div class="task-status-chart-grid">
+                <div style="height:260px;position:relative;">
+                    <div id="task-status-pie-chart"></div>
+                </div>
+                <div style="display:grid;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #1E293B;border-radius:12px;padding:0.9rem 1.1rem;background:#111827;">
+                        <span style="display:flex;align-items:center;gap:0.6rem;font-weight:700;color:#F1F5F9;">
+                            <span style="width:10px;height:10px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>
+                            Pending
+                        </span>
+                        <span id="task-status-pending-count" style="font-weight:800;color:#F59E0B;font-size:1.15rem;">0</span>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #1E293B;border-radius:12px;padding:0.9rem 1.1rem;background:#111827;">
+                        <span style="display:flex;align-items:center;gap:0.6rem;font-weight:700;color:#F1F5F9;">
+                            <span style="width:10px;height:10px;border-radius:50%;background:#14B8A6;display:inline-block;"></span>
+                            Completed
+                        </span>
+                        <span id="task-status-completed-count" style="font-weight:800;color:#14B8A6;font-size:1.15rem;">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-container">
+            <div class="card">
+                <div class="card-header">
+                    <h4>My Tasks</h4>
+                    <span class="project-tag" id="assigned-me-count">0</span>
+                </div>
+                <div class="task-list" id="assigned-me-tasks-list"></div>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h4>Delegated Tasks</h4>
+                    <span class="project-tag" id="assigned-others-count">0</span>
+                </div>
+                <div class="task-list" id="assigned-others-tasks-list"></div>
+            </div>
+        </div>`;
+    };
+</script>

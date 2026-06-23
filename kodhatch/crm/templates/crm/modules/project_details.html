@@ -1,0 +1,37 @@
+<script>
+    views.projectDetails = async (id) => {
+        const [details, notes] = await Promise.all([
+            fetchData(`/crm/api/projects/${id}/detail/`),
+            fetchData(`/crm/api/projects/${id}/notes/`)
+        ]);
+        window.currentProjectDetails = details;
+        window.currentProjectNotes   = notes;
+        window.currentProjectId      = id;
+        setTimeout(() => switchProjectTab('notes'), 50);
+
+        return `
+        <div class="card-header" style="margin-bottom:2rem;">
+            <div style="display:flex;align-items:center;gap:1rem;">
+                <button class="btn btn-outline" style="padding:0.4rem;border-radius:8px" onclick="switchView('projects')"><i data-lucide="arrow-left"></i></button>
+                <div>
+                    <h4 style="margin-bottom:0.25rem">${details.name}</h4>
+                    <p style="font-size:0.75rem;color:var(--secondary)">${details.start_date||'No Start'} to ${details.end_date||'No End'}</p>
+                </div>
+            </div>
+        </div>
+        <div class="project-stats-grid">
+            ${[
+                { tab:'notes',    icon:'file-text',    label:'Notes',        val: notes.length,              color:'rgba(139,92,246,0.1)',  txt:'#8b5cf6' },
+                { tab:'tasks',    icon:'check-square', label:'Tasks (P/C)',   val: `${details.pending_tasks}/${details.completed_tasks}`, color:'rgba(16,185,129,0.1)', txt:'var(--success)' },
+                { tab:'logs',     icon:'clock',        label:'Total Hours',   val: `${details.worked_hours}h`, color:'rgba(99,102,241,0.1)', txt:'var(--primary)' },
+                { tab:'meetings', icon:'users',        label:'Meetings',      val: details.meetings.length,   color:'rgba(236,72,153,0.1)',  txt:'#ec4899' },
+                { tab:'files',    icon:'file',         label:'Files',         val: details.files.length,      color:'rgba(245,158,11,0.1)',  txt:'var(--warning)' }
+            ].map(({ tab, icon, label, val, color, txt }) => `
+                <div class="stat-card" id="tab-${tab}" style="cursor:pointer" onclick="switchProjectTab('${tab}')">
+                    <div class="stat-icon" style="background:${color};color:${txt}"><i data-lucide="${icon}"></i></div>
+                    <div class="stat-info"><span>${label}</span><h3 style="font-size:1.2rem">${val}</h3></div>
+                </div>`).join('')}
+        </div>
+        <div id="project-tab-content"></div>`;
+    };
+</script>

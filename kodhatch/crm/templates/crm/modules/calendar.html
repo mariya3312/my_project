@@ -1,0 +1,226 @@
+<script>
+    views.calendar = async () => {
+        window.calendarMode = window.calendarMode || 'month';
+        window.currentCalendarDate = window.currentCalendarDate || new Date();
+        window.calendarEmployeeFilter = window.calendarEmployeeFilter || null;
+        allProjects = await fetchData('/crm/api/projects/');
+        
+        // Helper function to get local date string without timezone conversion
+        const getLocalDateString = (date) => {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+        
+        // Load employees for filter dropdown (admin only)
+        let allEmployees = [];
+        const isStaff = {{ request.user.is_staff|lower }};
+        if (isStaff) {
+            try {
+                const empData = await fetchData('/crm/api/employees/list/');
+                allEmployees = empData.employees || [];
+            } catch (e) {
+                console.log('Could not load employees');
+            }
+        }
+
+        window.changeCalendarDate = async (offset) => {
+            const d = new Date(window.currentCalendarDate);
+            if (window.calendarMode === 'month') d.setMonth(d.getMonth() + offset);
+            else d.setDate(d.getDate() + offset);
+            window.currentCalendarDate = d;
+            await window.renderCalendar();
+        };
+
+        window.setCalendarMode = async (mode) => {
+            window.calendarMode = mode;
+            await window.renderCalendar();
+        };
+
+        window.setCalendarEmployee = async (employeeId) => {
+            window.calendarEmployeeFilter = employeeId;
+            await window.renderCalendar();
+        };
+
+        const getCalendarDataUrl = (start, end) => {
+            let url = `/crm/api/calendar/?start=${start}&end=${end}`;
+            if (window.calendarEmployeeFilter) {
+                url += `&employee_id=${window.calendarEmployeeFilter}`;
+            }
+            return url;
+        };
+
+        window.renderMonthView = async (date) => {
+            const start = new Date(date.getFullYear(), date.getMonth(), 1);
+            const startDay = start.getDay();
+            const gridStart = new Date(start);
+            gridStart.setDate(gridStart.getDate() - startDay);
+            const gridEnd = new Date(gridStart);
+            gridEnd.setDate(gridEnd.getDate() + 41);
+
+            const url = getCalendarDataUrl(getLocalDateString(gridStart), getLocalDateString(gridEnd));
+            const events = await fetchData(url);
+            const container = document.getElementById('calendar-content');
+            container.innerHTML = `
+                <div style="display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg);border-bottom:1px solid var(--border)">
+                    ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="day-header">${d}</div>`).join('')}
+                </div>
+                <div class="month-grid" id="month-grid"></div>`;
+
+            const grid = document.getElementById('month-grid');
+            for (let i = 0; i < 42; i++) {
+                const cellDate = new Date(gridStart);
+                cellDate.setDate(gridStart.getDate() + i);
+                const isOther = cellDate.getMonth() !== date.getMonth();
+                const isToday = cellDate.toDateString() === new Date().toDateString();
+                const dateStr = getLocalDateString(cellDate);
+                const dayEvents = events.filter(e => e.start.startsWith(dateStr));
+                const reminders = dayEvents.filter(e => e.type === 'reminder');
+                const leaves = dayEvents.filter(e => e.type === 'leave');
+                const hasLeave = leaves.length > 0;
+                
+                const cell = document.createElement('div');
+                cell.className = `day-cell ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}`;
+                cell.onclick = () => { window.currentCalendarDate = cellDate; window.setCalendarMode('day'); };
+                cell.innerHTML = `
+                    <div class="day-num">${cellDate.getDate()}</div>
+                    <div class="mini-events">
+                        ${hasLeave ? `<div class="mini-event" style="background:#EF4444;color:white;font-size:0.65rem;padding:2px 4px;border-radius:3px">🚫 Leave</div>` : ''}
+                        ${reminders.slice(0,3).map(e=>`<div class="mini-event" style="background:${e.color}" title="${e.title}"><i data-lucide="${e.icon}"></i><span>${e.title}</span></div>`).join('')}
+                        ${reminders.length > 3 ? `<div style="font-size:0.55rem;font-weight:800;color:var(--primary);padding:2px 4px;background:rgba(99,102,241,0.05);border-radius:4px;width:fit-content">+${reminders.length-3} more</div>` : ''}
+                    </div>`;
+                grid.appendChild(cell);
+            }
+            lucide.createIcons();
+            document.getElementById('current-calendar-date').innerText = date.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+        };
+
+        window.renderDayView = async (date) => {
+            const dateStr = getLocalDateString(date);
+            const url = getCalendarDataUrl(dateStr, dateStr);
+            const events = await fetchData(url);
+            const container = document.getElementById('calendar-content');
+            container.innerHTML = `
+                <div class="calendar-body">
+                    <div class="time-gutter">
+                        ${Array.from({length:24},(_,i)=>`<div class="time-slot-label">${i===0?'12 AM':i>12?i-12+' PM':i+(i===12?' PM':' AM')}</div>`).join('')}
+                    </div>
+                    <div class="calendar-grid-container" id="calendar-grid-container">
+                        <div class="calendar-grid" id="calendar-grid"></div>
+                    </div>
+                </div>`;
+
+            const grid = document.getElementById('calendar-grid');
+            const now  = new Date();
+            if (dateStr === getLocalDateString(now)) {
+                const mins = now.getHours() * 60 + now.getMinutes();
+                const line = document.createElement('div');
+                line.className = 'current-time-line';
+                line.style.top = `${mins}px`;
+                grid.appendChild(line);
+            }
+
+            // Add all-day events (leaves) at the top
+            const allDayEvents = events.filter(e => e.type === 'leave');
+            if (allDayEvents.length > 0) {
+                const allDayContainer = document.createElement('div');
+                allDayContainer.style.cssText = 'padding:0.5rem;background:rgba(0,0,0,0.2);border-bottom:1px solid var(--border);margin-bottom:0.5rem';
+                allDayContainer.innerHTML = `<div style="font-size:0.75rem;font-weight:700;color:var(--secondary);margin-bottom:0.25rem">All-Day Events</div>`;
+                allDayEvents.forEach(ev => {
+                    const el = document.createElement('div');
+                    el.style.cssText = `background:${ev.color};padding:0.4rem 0.6rem;border-radius:6px;margin-bottom:0.25rem;font-size:0.8rem;color:white;font-weight:600`;
+                    el.innerHTML = `<i data-lucide="${ev.icon}" style="width:12px;height:12px;margin-right:4px;vertical-align:middle"></i>${ev.title}`;
+                    allDayContainer.appendChild(el);
+                });
+                document.getElementById('calendar-grid-container').insertBefore(allDayContainer, grid);
+            }
+
+            const seen = new Set();
+            const unique = events.filter(e => { if (seen.has(e.id)||e.type!=='reminder') return false; seen.add(e.id); return true; });
+            const processed = unique.map(e => {
+                const s = new Date(e.start), en = new Date(e.end);
+                const sm = s.getHours()*60+s.getMinutes();
+                const dm = Math.max(40,(en-s)/60000);
+                return {...e,startObj:s,endObj:en,startMins:sm,durationMins:dm,endMins:sm+dm};
+            }).sort((a,b)=>a.startMins-b.startMins);
+
+            const columns = [];
+            processed.forEach(ev => {
+                let placed = false;
+                for (let i=0;i<columns.length;i++) {
+                    if (ev.startMins>=columns[i][columns[i].length-1].endMins) { columns[i].push(ev); ev.columnIndex=i; placed=true; break; }
+                }
+                if (!placed) { ev.columnIndex=columns.length; columns.push([ev]); }
+            });
+
+            processed.forEach(ev => {
+                const overlapping = processed.filter(e => ev.startMins < e.endMins && e.startMins < ev.endMins);
+                const pts = new Set(); overlapping.forEach(e=>{pts.add(e.startMins);pts.add(e.endMins);});
+                let maxCols=0;
+                pts.forEach(pt=>{ if(pt>=ev.startMins&&pt<ev.endMins) maxCols=Math.max(maxCols,overlapping.filter(e=>pt>=e.startMins&&pt<e.endMins).length); });
+                ev.totalColumns=Math.max(maxCols,ev.columnIndex+1);
+            });
+
+            processed.forEach(ev => {
+                const el = document.createElement('div');
+                el.className = 'calendar-event';
+                const w = 97/ev.totalColumns;
+                const l = 1.5+ev.columnIndex*w;
+                el.style.cssText = `top:${ev.startMins}px;height:${ev.durationMins}px;background:${ev.color};left:${l}%;width:calc(${w}% - 6px);right:auto;z-index:${ev.columnIndex+10}`;
+                el.innerHTML = `
+                    <div class="calendar-event-title"><i data-lucide="${ev.icon}" style="width:12px;height:12px;"></i><span>${ev.title}</span></div>
+                    <div class="calendar-event-time">${ev.startObj.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div>
+                    <div class="calendar-event-project">${ev.project||'General'}</div>`;
+                el.onclick = (e) => {
+                    e.stopPropagation();
+                    const eid = ev.id.split('_')[1];
+                    if (ev.type==='reminder') openReminderModal(eid,ev.title,ev.datetime,ev.project_id,ev.description);
+                };
+                grid.appendChild(el);
+            });
+
+            document.getElementById('current-calendar-date').innerText = date.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+            lucide.createIcons();
+            const scroller = document.getElementById('calendar-grid-container');
+            if (dateStr === getLocalDateString(now)) scroller.scrollTop = Math.max(0,now.getHours()*60-100);
+            else if (events.length) scroller.scrollTop = Math.max(0,new Date(events[0].start).getHours()*60-100);
+        };
+
+        window.renderCalendar = async () => {
+            if (window.calendarMode==='month') await window.renderMonthView(window.currentCalendarDate);
+            else await window.renderDayView(window.currentCalendarDate);
+        };
+
+        setTimeout(() => window.renderCalendar(), 50);
+
+        return `
+        <div class="calendar-container">
+            <div class="calendar-header">
+                <div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;">
+                    <h4 id="current-calendar-date" style="margin:0;min-width:220px;font-weight:800;color:var(--text-heading)">Date</h4>
+                    <div style="display:flex;gap:0.5rem;">
+                        <button class="btn btn-outline btn-sm" onclick="changeCalendarDate(-1)"><i data-lucide="chevron-left"></i></button>
+                        <button class="btn btn-outline btn-sm" onclick="window.currentCalendarDate=new Date();renderCalendar()" style="font-size:0.75rem">Today</button>
+                        <button class="btn btn-outline btn-sm" onclick="changeCalendarDate(1)"><i data-lucide="chevron-right"></i></button>
+                    </div>
+                    <div style="display:flex;background:var(--bg);padding:4px;border-radius:10px;gap:4px">
+                        <button class="btn btn-sm ${window.calendarMode==='month'?'btn-primary':''}" style="padding:0.4rem 1rem;border-radius:8px" onclick="setCalendarMode('month')">Month</button>
+                        <button class="btn btn-sm ${window.calendarMode==='day'?'btn-primary':''}" style="padding:0.4rem 1rem;border-radius:8px" onclick="setCalendarMode('day')">Day</button>
+                    </div>
+                </div>
+                <div style="display:flex;gap:0.75rem;align-items:center;">
+                    {% if request.user.is_staff %}
+                    <select id="calendar-employee-filter" class="form-control" style="width:auto;padding:0.4rem 2.5rem 0.4rem 0.8rem;font-size:0.85rem" onchange="setCalendarEmployee(this.value)">
+                        <option value="">All Employees</option>
+                        ${allEmployees.map(emp => `<option value="${emp.id}">${emp.name}</option>`).join('')}
+                    </select>
+                    {% endif %}
+                    <button class="btn btn-primary btn-sm" onclick="openMeetingModal()"><i data-lucide="plus"></i> Meeting</button>
+                    <button class="btn btn-outline btn-sm" onclick="openReminderModal()"><i data-lucide="plus"></i> Reminder</button>
+                </div>
+            </div>
+            <div id="calendar-content" style="flex:1;display:flex;flex-direction:column;overflow:hidden"></div>
+        </div>`;
+    };
+</script>

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% include 'crm/modules/tasks.html' %}
+
+{% block title %}kodhatch CRM - Tasks{% endblock %}
+
+{% block page_title %}Tasks{% endblock %}
+{% block page_subtitle %}Track your work{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/tasks.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('tasks');
+    });
+</script>
+{% endblock %}

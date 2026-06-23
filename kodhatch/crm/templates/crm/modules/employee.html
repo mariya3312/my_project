@@ -1,0 +1,55 @@
+<script>
+    views.employee = async () => {
+        const emp = await fetchData('/crm/api/employee/profile/');
+        const initials = (emp.name || '??').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+        const masked = '•'.repeat(Math.max(0,(emp.bank_acc_no||'').length-4)) + (emp.bank_acc_no||'').slice(-4);
+
+        return `
+        <div class="card-header" style="margin-bottom:2rem;">
+            <h4>My Profile</h4>
+            ${currentUserIsStaff ? `<button class="btn btn-primary" onclick="openAddEmployeeModal()"><i data-lucide="user-plus"></i> Add Employee</button>` : ''}
+        </div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:20px;padding:1.5rem;display:flex;align-items:center;gap:1.25rem;margin-bottom:2rem;">
+            <div style="width:60px;height:60px;border-radius:50%;background:rgba(99,102,241,0.12);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:700;flex-shrink:0;">
+                ${initials}
+            </div>
+            <div style="flex:1;">
+                <h3 style="font-size:1.25rem;font-weight:700;color:var(--text-heading);margin:0 0 2px">${emp.name||'N/A'}</h3>
+                <p style="font-size:0.85rem;color:var(--secondary);margin:0 0 8px">${emp.email||'N/A'}</p>
+                <span class="project-tag">${emp.role||'Employee'}</span>
+            </div>
+        </div>
+        <div class="action-container">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Personal Information</h4>
+                    <button class="btn btn-outline btn-sm" onclick="openEmployeeEditModal()"><i data-lucide="edit-3"></i> Edit</button>
+                </div>
+                <table class="data-table">
+                    <tbody>
+                        <tr><td style="color:var(--secondary);width:40%">Phone</td><td>${emp.phone||'—'}</td></tr>
+                        <tr><td style="color:var(--secondary)">Date of Birth</td><td>${emp.date_of_birth||'—'}</td></tr>
+                        <tr><td style="color:var(--secondary)">Address</td><td>${emp.address||'—'}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card">
+                <div class="card-header"><h4>Bank Details</h4></div>
+                <table class="data-table">
+                    <tbody>
+                        <tr><td style="color:var(--secondary);width:45%">Bank</td><td>${emp.bank_name||'—'}</td></tr>
+                        <tr><td style="color:var(--secondary)">Branch</td><td>${emp.branch||'—'}</td></tr>
+                        <tr>
+                            <td style="color:var(--secondary)">Account No.</td>
+                            <td>
+                                <span id="emp-acc-display" style="font-family:monospace">${masked||'—'}</span>
+                                ${emp.bank_acc_no ? `<button onclick="toggleEmpAcc('${emp.bank_acc_no}')" style="background:none;border:none;cursor:pointer;color:var(--secondary);margin-left:6px;" id="emp-acc-btn"><i data-lucide="eye" style="width:14px;height:14px;"></i></button>` : ''}
+                            </td>
+                        </tr>
+                        <tr><td style="color:var(--secondary)">IFSC Code</td><td style="font-family:monospace">${emp.ifsc_code||'—'}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    };
+</script>

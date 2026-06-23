@@ -1,0 +1,147 @@
+<script>
+    views.timeline = async () => {
+        let employees = [];
+        if (currentUserIsStaff) {
+            try {
+                const empData = await fetchData('/crm/api/employees/list/');
+                employees = empData.employees || [];
+            } catch (e) {
+                console.error('Failed to load employee list:', e);
+            }
+        }
+        
+        let currentEmployeeId = 'all';
+
+        window.changeTimelineEmployee = async () => {
+            const selectEl = document.getElementById('timeline-employee-select');
+            if (selectEl) {
+                currentEmployeeId = selectEl.value;
+            }
+            await loadTimelineData();
+        };
+
+        window.fetchTimelineLogsForRange = async () => {
+            const start = document.getElementById('timeline-start-date').value;
+            const end   = document.getElementById('timeline-end-date').value;
+            const logs  = await fetchData(`/crm/api/attendance/logs/?employee_id=${currentEmployeeId}&start_date=${start}&end_date=${end}`);
+            document.getElementById('timeline-log-tbody').innerHTML = formatLogs(logs);
+            lucide.createIcons();
+        };
+
+        const formatLogs = logs => logs.length ? logs.map(l => `
+            <tr>
+                ${currentUserIsStaff ? `<td><span style="font-weight:600">${l.employee_name}</span></td>` : ''}
+                <td><span class="project-tag">${l.project_name}</span></td>
+                <td style="font-weight:600">${l.check_in}</td>
+                <td style="font-weight:600">${l.check_out}</td>
+                <td>${(l.duration/3600).toFixed(2)}h</td>
+                <td>${l.task_title || '–'}</td>
+            </tr>`).join('')
+        : `<tr><td colspan="${currentUserIsStaff ? '6' : '5'}" style="text-align:center;padding:2rem;color:var(--secondary)">No activity recorded.</td></tr>`;
+
+        const loadTimelineData = async () => {
+            const stats = await fetchData(`/crm/api/timeline/?employee_id=${currentEmployeeId}`);
+            
+            const getPercent = (val, max) => Math.min(100, Math.round((val / 3600 / max) * 100));
+            const getOffset  = (pct) => 226.19 - (226.19 * pct / 100);
+            
+            const circlesHtml = [
+                { label: "Today's Goal", val: stats.today, max: 8,   stroke: 'var(--primary)' },
+                { label: 'Weekly Goal',  val: stats.week,  max: 48,  stroke: 'var(--success)' },
+                { label: 'Monthly Goal', val: stats.month, max: 192, stroke: 'var(--warning)' }
+            ].map(({ label, val, max, stroke }) => {
+                const pct = getPercent(val, max);
+                const off = getOffset(pct);
+                return `
+                <div class="progress-item">
+                    <div class="progress-ring">
+                        <svg><circle class="bg"></circle>
+                            <circle class="glow" style="stroke:${stroke};stroke-dashoffset:${off}"></circle>
+                            <circle class="bar" style="stroke:${stroke};stroke-dashoffset:${off}"></circle>
+                        </svg>
+                        <div class="progress-text">${pct}%<span>Done</span></div>
+                    </div>
+                    <div class="progress-info">
+                        <h4>${label}</h4>
+                        <h3>${(val/3600).toFixed(1)}<small>/ ${max}h</small></h3>
+                        <div class="progress-target"><i data-lucide="target" style="color:${stroke}"></i>Target: ${max} Hours</div>
+                    </div>
+                </div>`;
+            }).join('');
+            
+            const circleContainer = document.getElementById('timeline-circles-container');
+            if (circleContainer) circleContainer.innerHTML = circlesHtml;
+
+            const startInput = document.getElementById('timeline-start-date');
+            const endInput = document.getElementById('timeline-end-date');
+            const start = startInput ? startInput.value : new Date().toISOString().split('T')[0];
+            const end = endInput ? endInput.value : new Date().toISOString().split('T')[0];
+            
+            const logs = await fetchData(`/crm/api/attendance/logs/?employee_id=${currentEmployeeId}&start_date=${start}&end_date=${end}`);
+            const tbody = document.getElementById('timeline-log-tbody');
+            if (tbody) tbody.innerHTML = formatLogs(logs);
+
+            renderWorkChart(stats.daily_breakdown);
+            lucide.createIcons();
+        };
+
+        const now = new Date();
+        const todayStr = now.toISOString().split('T')[0];
+        
+        setTimeout(() => loadTimelineData(), 50);
+
+        return `
+        ${currentUserIsStaff ? `
+        <div class="card" style="margin-bottom:2rem; padding: 1.25rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+                <div style="display:flex;align-items:center;gap:0.75rem;">
+                    <i data-lucide="users" style="color:var(--primary);width:20px;height:20px;"></i>
+                    <span style="font-weight:700;font-size:1rem;color:var(--text-heading)">Select Employee Timeline:</span>
+                </div>
+                <select id="timeline-employee-select" class="form-control" style="width:auto;min-width:240px;padding:0.5rem 1rem;" onchange="changeTimelineEmployee()">
+                    <option value="all">All Employees (Company Cumulative)</option>
+                    ${employees.map(emp => `<option value="${emp.id}">${emp.name} (${emp.role})</option>`).join('')}
+                </select>
+            </div>
+        </div>
+        ` : ''}
+
+        <div class="progress-circle-container" id="timeline-circles-container">
+            <p style="text-align:center;grid-column:1/-1;padding:2rem;color:var(--secondary)">Loading goals progress...</p>
+        </div>
+
+        <div class="card" style="margin-bottom:2rem;">
+            <div class="card-header"><h4>Daily Productivity Chart</h4></div>
+            <div style="height:300px;width:100%;"><canvas id="workChart"></canvas></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+                <h4 style="margin:0">Work Log</h4>
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                    <input type="date" id="timeline-start-date" class="form-control" style="width:auto;padding:0.3rem 0.5rem;" value="${todayStr}">
+                    <span style="font-size:0.8rem;color:var(--secondary)">to</span>
+                    <input type="date" id="timeline-end-date" class="form-control" style="width:auto;padding:0.3rem 0.5rem;" value="${todayStr}">
+                    <button class="btn btn-primary btn-sm" onclick="fetchTimelineLogsForRange()">Filter</button>
+                </div>
+            </div>
+            <div style="overflow-x:auto">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            ${currentUserIsStaff ? '<th>Employee</th>' : ''}
+                            <th>Project</th>
+                            <th>Check In</th>
+                            <th>Check Out</th>
+                            <th>Duration</th>
+                            <th>Task</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timeline-log-tbody">
+                        <tr><td colspan="${currentUserIsStaff ? '6' : '5'}" style="text-align:center;padding:2rem;color:var(--secondary)">Loading logs...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    };
+</script>

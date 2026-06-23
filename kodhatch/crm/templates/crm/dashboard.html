@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block title %}kodhatch CRM - Dashboard{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}Welcome back, {{ user.username }}{% endblock %}
+
+{% block content %}
+<div id="view-container"></div>
+
+{% include 'crm/modules/dashboard.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        switchView('dashboard');
+    });
+</script>
+{% endblock %}
